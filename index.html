@@ -1,0 +1,483 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Hydraulic Geometry ML & NSGA-II Interactive GUI</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+    body { font-family: 'Inter', system-ui, -apple-system, sans-serif; }
+    .tab-btn.active { background-color: #1B365D; color: #FFFFFF; border-color: #1B365D; }
+    input[type=range] { accent-color: #2A6F97; }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-800 min-h-screen">
+  <!-- Header -->
+  <header class="bg-[#1B365D] text-white shadow-md">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 py-4 flex flex-wrap items-center justify-between gap-3">
+      <div>
+        <h1 class="text-lg sm:text-xl font-bold tracking-tight">Bankfull Hydraulic Geometry — ML & NSGA-II GUI</h1>
+        <p class="text-xs sm:text-sm text-sky-200 mt-0.5">نموذج تفاعلي مدعوم بالبيانات النظيفة (N = 684) • التحقق الخالي من التسرب • NSGA-II</p>
+      </div>
+      <div class="flex items-center gap-2 text-xs">
+        <span class="px-2.5 py-1 rounded-full bg-emerald-500/20 text-emerald-100 border border-emerald-400/40 font-medium" dir="ltr">✓ τ*bf = H̃·S / D*</span>
+        <span class="px-2.5 py-1 rounded-full bg-sky-500/20 text-sky-100 border border-sky-400/40 font-medium">KRR-RBF Live Engine</span>
+      </div>
+    </div>
+  </header>
+
+  <!-- Navigation Tabs -->
+  <nav class="bg-white border-b border-slate-200 sticky top-0 z-20">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 py-2.5 flex flex-wrap gap-2">
+      <button data-tab="predict" class="tab-btn active px-3.5 py-2 rounded-lg text-sm font-medium border border-slate-200 transition">التنبؤ التفاعلي (Live Predictor)</button>
+      <button data-tab="optimize" class="tab-btn px-3.5 py-2 rounded-lg text-sm font-medium border border-slate-200 bg-white text-slate-700 hover:bg-slate-100 transition">تحسين NSGA-II</button>
+      <button data-tab="bench" class="tab-btn px-3.5 py-2 rounded-lg text-sm font-medium border border-slate-200 bg-white text-slate-700 hover:bg-slate-100 transition">أداء النماذج و LOCO-CV</button>
+      <button data-tab="xai" class="tab-btn px-3.5 py-2 rounded-lg text-sm font-medium border border-slate-200 bg-white text-slate-700 hover:bg-slate-100 transition">أهمية المتغيرات (XAI)</button>
+    </div>
+  </nav>
+
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 py-6 space-y-6">
+    <!-- TAB 1: LIVE PREDICTOR -->
+    <section id="tab-predict" class="tab-panel space-y-6">
+      <!-- Quick Presets -->
+      <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm flex flex-wrap items-center gap-2">
+        <span class="text-xs font-semibold text-slate-500 ml-2">أوضاع جاهزة (Presets):</span>
+        <button data-preset="sand" class="preset-btn px-3 py-1.5 text-xs font-medium rounded-lg bg-teal-50 text-teal-800 border border-teal-200 hover:bg-teal-100 transition">Sand-Bed (Q̃=10⁶, D*=10)</button>
+        <button data-preset="gravel" class="preset-btn px-3 py-1.5 text-xs font-medium rounded-lg bg-blue-50 text-blue-800 border border-blue-200 hover:bg-blue-100 transition">Gravel-Bed (Q̃=10⁶, D*=500)</button>
+        <button data-preset="steep" class="preset-btn px-3 py-1.5 text-xs font-medium rounded-lg bg-amber-50 text-amber-800 border border-amber-200 hover:bg-amber-100 transition">Steep Cobble (Q̃=10⁴, S=0.015)</button>
+        <button data-preset="lowland" class="preset-btn px-3 py-1.5 text-xs font-medium rounded-lg bg-indigo-50 text-indigo-800 border border-indigo-200 hover:bg-indigo-100 transition">Lowland Sand (Q̃=10¹², S=0.0002)</button>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <!-- Input Controls -->
+        <div class="lg:col-span-5 bg-white rounded-xl border border-slate-200 p-5 shadow-sm space-y-5">
+          <h2 class="text-base font-bold text-[#1B365D] border-b border-slate-100 pb-2">المدخلات الفيزيائية المستقلة (log₁₀ Space)</h2>
+
+          <div>
+            <div class="flex justify-between text-sm mb-1">
+              <label for="sliderQ" class="font-semibold">التصريف اللابعدي log₁₀(Q̃)</label>
+              <span id="valQ" class="font-mono text-[#2A6F97] font-bold" dir="ltr">6.00 (1.00e6)</span>
+            </div>
+            <input id="sliderQ" type="range" min="2.0" max="14.0" step="0.05" value="6.0" class="w-full" />
+            <div class="flex justify-between text-[11px] text-slate-400" dir="ltr"><span>2.0</span><span>8.0</span><span>14.0</span></div>
+          </div>
+
+          <div>
+            <div class="flex justify-between text-sm mb-1">
+              <label for="sliderS" class="font-semibold">ميل القاع الطولي log₁₀(S)</label>
+              <span id="valS" class="font-mono text-[#2A6F97] font-bold" dir="ltr">-3.28 (0.00052)</span>
+            </div>
+            <input id="sliderS" type="range" min="-5.0" max="-1.22" step="0.02" value="-3.28" class="w-full" />
+            <div class="flex justify-between text-[11px] text-slate-400" dir="ltr"><span>-5.0</span><span>-3.0</span><span>-1.22</span></div>
+          </div>
+
+          <div>
+            <div class="flex justify-between text-sm mb-1">
+              <label for="sliderD" class="font-semibold">القطر الحبيبي اللابعدي log₁₀(D*)</label>
+              <span id="valD" class="font-mono text-[#2A6F97] font-bold" dir="ltr">1.00 (10.0)</span>
+            </div>
+            <input id="sliderD" type="range" min="0.01" max="3.75" step="0.02" value="1.00" class="w-full" />
+            <div class="flex justify-between text-[11px] text-slate-400" dir="ltr"><span>0.01 (Fine)</span><span>1.70 (D*=50)</span><span>3.75 (Cobble)</span></div>
+          </div>
+
+          <div class="rounded-lg bg-slate-50 border border-slate-200 p-3 text-xs space-y-1.5">
+            <div class="flex justify-between"><span class="text-slate-600">النظام الرسوبي (Regime):</span><span id="badgeRegime" class="font-bold text-teal-700">Sand / Fine-Bed (D* &lt; 50)</span></div>
+            <div class="flex justify-between"><span class="text-slate-600">فحص الاتساق الجبري (<span dir="ltr">H̃·S / D*</span>):</span><span id="valClosure" class="font-mono font-semibold text-slate-800" dir="ltr">—</span></div>
+            <div class="flex justify-between"><span class="text-slate-600">حالة استقرار القاع (<span dir="ltr">τ*c = 0.047</span>):</span><span id="badgeStability" class="font-bold">—</span></div>
+          </div>
+        </div>
+
+        <!-- Output KPIs + Cross-Section SVG -->
+        <div class="lg:col-span-7 space-y-5">
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm">
+              <div class="text-xs font-medium text-slate-500">العرض اللابعدي المتوقع B̃</div>
+              <div id="outB" class="text-2xl font-bold text-[#1B365D] mt-1 font-mono" dir="ltr">—</div>
+              <div id="outBlog" class="text-xs text-slate-400 font-mono mt-0.5" dir="ltr">—</div>
+            </div>
+            <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm">
+              <div class="text-xs font-medium text-slate-500">العمق اللابعدي المتوقع H̃</div>
+              <div id="outH" class="text-2xl font-bold text-[#2A6F97] mt-1 font-mono" dir="ltr">—</div>
+              <div id="outHlog" class="text-xs text-slate-400 font-mono mt-0.5" dir="ltr">—</div>
+            </div>
+            <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm">
+              <div class="text-xs font-medium text-slate-500">إجهاد شيلدز المستقل τ*bf</div>
+              <div id="outTau" class="text-2xl font-bold text-amber-600 mt-1 font-mono" dir="ltr">—</div>
+              <div id="outTaulog" class="text-xs text-slate-400 font-mono mt-0.5" dir="ltr">—</div>
+            </div>
+          </div>
+
+          <!-- Dynamic Cross-section SVG -->
+          <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm">
+            <div class="flex items-center justify-between mb-2">
+              <h3 class="text-sm font-bold text-[#1B365D]">تمثيل المقطع العرضي للقناة (Bankfull Cross-Section)</h3>
+              <span id="outRatio" class="text-xs font-mono text-slate-500" dir="ltr">B̃/H̃ = —</span>
+            </div>
+            <svg id="channelSvg" viewBox="0 0 600 175" class="w-full h-44 bg-sky-50/50 rounded-lg border border-slate-100">
+              <rect x="0" y="0" width="600" height="175" fill="#f8fafc" />
+              <!-- Ground banks -->
+              <path id="bankPath" d="M0,45 L110,45 L145,140 L455,140 L490,45 L600,45 L600,175 L0,175 Z" fill="#cbd5e1" stroke="#64748b" stroke-width="2" />
+              <!-- Water polygon -->
+              <path id="waterPath" d="M110,45 L490,45 L455,140 L145,140 Z" fill="#38bdf8" fill-opacity="0.45" stroke="#0284c7" stroke-width="1.5" />
+              <!-- Labels -->
+              <line id="widthLine" x1="110" y1="30" x2="490" y2="30" stroke="#1B365D" stroke-width="2" />
+              <text id="svgBLabel" x="300" y="23" text-anchor="middle" font-size="13" font-weight="bold" fill="#1B365D">B̃</text>
+              <line id="depthLine" x1="300" y1="45" x2="300" y2="140" stroke="#0f766e" stroke-width="2" stroke-dasharray="4,3" />
+              <text id="svgHLabel" x="312" y="96" text-anchor="start" font-size="12" font-weight="bold" fill="#0f766e">H̃</text>
+            </svg>
+          </div>
+        </div>
+      </div>
+
+      <!-- Marginal Effect Bar Chart -->
+      <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-sm">
+        <h3 class="text-sm font-bold text-[#1B365D] mb-2">مساهمة كل متغير مستقل مقارنةً بالوسيط (Local Sensitivity / SHAP-style Impact)</h3>
+        <div class="relative h-56"><canvas id="localImpactChart"></canvas></div>
+      </div>
+    </section>
+
+    <!-- TAB 2: NSGA-II OPTIMIZER -->
+    <section id="tab-optimize" class="tab-panel hidden space-y-6">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <div class="lg:col-span-4 bg-white rounded-xl border border-slate-200 p-5 shadow-sm space-y-4">
+          <h2 class="text-base font-bold text-[#1B365D] border-b border-slate-100 pb-2">إعدادات المفاضلة (Table 5 Benchmarks)</h2>
+          <div>
+            <label class="block text-sm font-semibold mb-1.5">النظام الرسوبي للموقع</label>
+            <select id="optRegime" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm">
+              <option value="sand">Sand-Bed (D* = 10, Q̃ = 10⁶)</option>
+              <option value="gravel">Gravel-Bed (D* = 500, Q̃ = 10⁶)</option>
+            </select>
+          </div>
+          <div>
+            <div class="flex justify-between text-xs font-semibold mb-1"><span>وزن العرض / الكلفة (w₁)</span><span id="w1Val" dir="ltr">0.30</span></div>
+            <input id="w1" type="range" min="0.1" max="0.8" step="0.05" value="0.30" class="w-full" />
+          </div>
+          <div>
+            <div class="flex justify-between text-xs font-semibold mb-1"><span>وزن الاستقرار ضد النحر (w₂)</span><span id="w2Val" dir="ltr">0.40</span></div>
+            <input id="w2" type="range" min="0.1" max="0.8" step="0.05" value="0.40" class="w-full" />
+          </div>
+          <div>
+            <div class="flex justify-between text-xs font-semibold mb-1"><span>وزن تبديد الطاقة (w₃)</span><span id="w3Val" dir="ltr">0.30</span></div>
+            <input id="w3" type="range" min="0.1" max="0.8" step="0.05" value="0.30" class="w-full" />
+          </div>
+          <div class="p-3 rounded-lg bg-emerald-50 border border-emerald-200 text-xs text-emerald-900">
+            <strong>الاستراتيجية المفضلة حسب الأوزان:</strong>
+            <div id="optBestName" class="text-sm font-bold mt-1">—</div>
+            <div id="optBestSavings" class="mt-0.5">—</div>
+          </div>
+        </div>
+
+        <div class="lg:col-span-8 space-y-5">
+          <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-sm">
+            <h3 class="text-sm font-bold text-[#1B365D] mb-2">مقارنة استراتيجيات NSGA-II (العرض B̃ مقابل إجهاد شيلدز τ*bf)</h3>
+            <div class="relative h-64"><canvas id="nsgaChart"></canvas></div>
+          </div>
+          <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm overflow-x-auto">
+            <table class="w-full text-xs text-right border-collapse">
+              <thead>
+                <tr class="bg-[#1B365D] text-white">
+                  <th class="p-2.5">الاستراتيجية</th><th class="p-2.5">S</th><th class="p-2.5">B̃</th><th class="p-2.5">H̃</th><th class="p-2.5">τ*bf</th><th class="p-2.5">تقييم الأوزان</th>
+                </tr>
+              </thead>
+              <tbody id="nsgaTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: BENCHMARKS & LOCO-CV -->
+    <section id="tab-bench" class="tab-panel hidden space-y-6">
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-sm">
+          <h3 class="text-sm font-bold text-[#1B365D] mb-2">مقارنة دقة التعميم عبر GroupKFold (R²) — N = 684</h3>
+          <div class="relative h-72"><canvas id="benchChart"></canvas></div>
+        </div>
+        <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-sm">
+          <h3 class="text-sm font-bold text-[#1B365D] mb-2">أخطاء LOCO-CV لمتغير سرعة القص ũ عبر الحملات السبع</h3>
+          <div class="relative h-72"><canvas id="locoChart"></canvas></div>
+        </div>
+      </div>
+      <div class="bg-amber-50 border border-amber-200 rounded-xl p-4 text-xs sm:text-sm text-amber-900">
+        <strong>تنبيه علمي هام حول ũ:</strong> رغم تحقيق تقسيم عشوائي ظاهري (R² = 0.9877, RMSE = 0.0085)، يكشف اختبار <strong>LOCO-CV</strong> عن تدهور حاد عند استبعاد حملات كاملة (مثل <strong>SEL</strong> حيث RMSE = 0.9029)، لذلك يجب قصر نموذج ũ على الاستكمال الداخلي فقط وعدم التعميم الأعمى خارج نطاق الحملات.
+      </div>
+    </section>
+
+    <!-- TAB 4: XAI IMPORTANCE -->
+    <section id="tab-xai" class="tab-panel hidden space-y-6">
+      <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-sm">
+        <h3 class="text-sm font-bold text-[#1B365D] mb-2">أهمية المتغيرات المستقلة (Clean Permutation Importance — خالية من تسرب H̃ و Rep)</h3>
+        <div class="relative h-80"><canvas id="xaiChart"></canvas></div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const MODELS = {"B_tilde": {"min": [1.932251, -4.420216, 0.195443], "range": [11.157263, 3.144492, 3.553961], "y_mean": 5.685123, "gamma": 2.5, "X": [[0.85479, 0.29853, 0.0], [0.7527, 0.50765, 0.16489], [0.97732, 0.34737, 0.17039], [0.76839, 0.54738, 0.17039], [0.8343, 0.2899, 0.19267], [1.0, 0.0, 0.19267], [0.91037, 0.13085, 0.19267], [0.94608, 0.08437, 0.19667], [0.94761, 0.11908, 0.19667], [0.83621, 0.27082, 0.20431], [0.79534, 0.35592, 0.20431], [0.97488, 0.06308, 0.22782], [0.74516, 0.54738, 0.25509], [0.72496, 0.09529, 0.2711], [0.53263, 0.56669, 0.28526], [0.71159, 0.23501, 0.32692], [0.72109, 0.39634, 0.3348], [0.52567, 0.24867, 0.37372], [0.78799, 0.22301, 0.39723], [0.6045, 0.65311, 0.42751], [0.24421, 0.99195, 0.55875], [0.2816, 0.83458, 0.61451], [0.21835, 0.75664, 0.65721], [0.3578, 0.50765, 0.66079], [0.33361, 0.5403, 0.68565], [0.21919, 0.78283, 0.71578], [0.25306, 0.75043, 0.7652], [0.15299, 0.56669, 0.76707], [0.31773, 0.50765, 0.82263], [0.23656, 0.5403, 0.82904], [0.20286, 0.6683, 0.86069], [0.23523, 0.4371, 0.8624], [0.18884, 0.77641, 0.87829], [0.17291, 0.62467, 0.8883], [0.07925, 0.85538, 0.89756], [0.05406, 0.92593, 0.90254], [0.05391, 0.8741, 0.91363], [0.11644, 0.56055, 0.92784], [0.12337, 0.5782, 0.9561], [0.08142, 0.78655, 0.96558], [0.5527, 0.19327, 0.50347], [0.5527, 0.19327, 0.50347], [0.37888, 0.23142, 0.69335], [0.37888, 0.23142, 0.69335], [0.43364, 0.26454, 0.64602], [0.45063, 0.22728, 0.63823], [0.43756, 0.26183, 0.63572], [0.53802, 0.26074, 0.62281], [0.53802, 0.26074, 0.62281], [0.73921, 0.27485, 0.22597], [0.73921, 0.27485, 0.22597], [0.75105, 0.26238, 0.19061], [0.75105, 0.26238, 0.19061], [0.75105, 0.26238, 0.19061], [0.77779, 0.21634, 0.18554], [0.77779, 0.21634, 0.18554], [0.82102, 0.19941, 0.15365], [0.82102, 0.19941, 0.15365], [0.8445, 0.2186, 0.13621], [0.83668, 0.04725, 0.12888], [0.83668, 0.04725, 0.12888], [0.76964, 0.17812, 0.1864], [0.80077, 0.22082, 0.14966], [0.6104, 0.26074, 0.43686], [0.56792, 0.28305, 0.45838], [0.6538, 0.28945, 0.39437], [0.11355, 0.5987, 0.93526], [0.0703, 0.62067, 0.94736], [0.17186, 0.62467, 0.8824], [0.14439, 0.68198, 0.80497], [0.12241, 0.68198, 0.83256], [0.19348, 0.69443, 0.67233], [0.10427, 0.7014, 0.87948], [0.18926, 0.72237, 0.80632], [0.1127, 0.85388, 0.84154], [0.25601, 0.45165, 0.78495], [0.18536, 0.54738, 0.91081], [0.23547, 0.60338, 0.80578], [0.16931, 0.60338, 0.93739], [0.12956, 0.64312, 0.91419], [0.17578, 0.69912, 0.83682], [0.15632, 0.69912, 0.87187], [0.16737, 0.69912, 0.87814], [0.15911, 0.75512, 0.85578], [0.1064, 0.79485, 0.92584], [0.08604, 0.8059, 0.92068], [0.29463, 0.45165, 0.74567], [0.29356, 0.64312, 0.72967], [0.64345, 0.75512, 0.17039], [0.2077, 0.48789, 0.86425], [0.22782, 0.51657, 0.82993], [0.25426, 0.52494, 0.73604], [0.1875, 0.56055, 0.8455], [0.2114, 0.57257, 0.85121], [0.24585, 0.59386, 0.81512], [0.22109, 0.61655, 0.85028], [0.24633, 0.61655, 0.80792], [0.23569, 0.66539, 0.67153], [0.1634, 0.6683, 0.92784], [0.10069, 0.76258, 0.98725], [0.22155, 0.79826, 0.58763], [0.30712, 0.64312, 0.60829], [0.16458, 0.73885, 0.7652], [0.30351, 0.76967, 0.55248], [0.08933, 0.85085, 0.90851], [0.02049, 0.93456, 0.84012], [0.05737, 0.96787, 0.90254], [0.07233, 0.98341, 0.96374], [0.06682, 0.99195, 0.87528], [0.06423, 1.0, 0.91419], [0.06843, 0.60338, 1.0], [0.17165, 0.64312, 0.88411], [0.16318, 0.8059, 0.80222], [0.0, 0.8059, 0.9153], [0.10072, 0.87214, 0.95371], [0.49466, 0.3251, 0.33979], [0.6535, 0.3251, 0.20055], [0.66512, 0.45165, 0.17518], [0.30961, 0.49812, 0.65519], [0.2484, 0.67935, 0.76331], [0.59046, 0.20692, 0.26674], [0.64908, 0.3251, 0.20796], [0.6135, 0.48575, 0.23666], [0.50416, 0.5453, 0.37279], [0.26094, 0.45165, 0.69502], [0.26094, 0.45165, 0.69502], [0.36211, 0.45165, 0.71007], [0.16377, 0.64312, 0.8824], [0.23496, 0.72041, 0.7859], [0.35661, 0.45165, 0.69568], [0.31981, 0.60338, 0.6317], [0.70934, 0.64312, 0.05842], [0.28511, 0.76967, 0.74254], [0.76223, 0.15882, 0.14908], [0.28893, 0.46607, 0.76033], [0.23436, 0.50673, 0.80305], [0.26808, 0.51395, 0.65266], [0.22392, 0.67086, 0.75009], [0.13604, 0.96009, 0.82223], [0.12838, 0.99311, 0.8961]], "dual": [6.864403, -4.997269, 230.565657, -259.424599, -110.738648, 125.208912, 80.523866, -95.295923, -321.663064, -87.494496, -974.690743, 142.225856, 327.981762, -134.12365, 238.278669, -616.847282, 150.781145, -293.388834, -38.399868, 39.317249, 36.212173, -152.02552, 252.785957, -50.195375, -98.291235, 61.186421, 261.20642, -261.681395, -16.254106, 90.022699, -500.131467, -83.617976, -288.192809, 308.660437, -105.919787, 456.290828, 166.29317, 123.099745, 44.623526, -148.748959, 90.274469, 90.274469, -109.052265, -109.052265, -108.560899, 130.97286, 274.455936, -19.724456, -19.724456, 484.740162, 484.740162, 495.776547, 495.776547, 495.776547, 112.632232, 112.632232, -163.115101, -163.115101, -471.799156, -18.033928, -18.033928, 571.740442, 388.250044, 53.166048, 310.90007, -311.626377, -55.856969, 209.41997, -747.319125, 341.54827, 19.261084, -56.897519, 146.46656, -130.31829, 16.638999, 102.834314, 175.634973, 146.707759, 212.053373, -37.113034, 146.902383, -32.585894, 129.10811, 236.158854, -43.743511, 357.384409, -154.709727, 150.131503, -98.371867, -188.285288, 634.020905, -22.419275, -60.36253, 30.132083, 153.85756, 223.018395, -181.523506, 73.47943, 48.199778, 119.367694, 13.94067, 211.892637, -141.990035, -129.285878, -34.057821, -102.038756, 116.031931, -86.874775, -29.466993, -249.195714, -273.613882, -92.540889, -543.603163, -218.652997, -68.107074, 295.902835, -259.86826, -180.124222, -335.023653, -198.727525, -153.420093, -555.46358, 174.945052, -317.910108, -4.232407, 194.681997, -93.097686, -251.065165, 186.979585, 90.018544, -23.46488, 145.518227, 132.511714, -464.659572, -392.963959, 97.796022, 214.258315, -237.462625, 8.584216, 105.720507]}, "H_tilde": {"min": [1.932251, -4.420216, 0.195443], "range": [11.157263, 3.144492, 3.553961], "y_mean": 4.286321, "gamma": 2.5, "X": [[0.85479, 0.29853, 0.0], [0.7527, 0.50765, 0.16489], [0.97732, 0.34737, 0.17039], [0.76839, 0.54738, 0.17039], [0.8343, 0.2899, 0.19267], [1.0, 0.0, 0.19267], [0.91037, 0.13085, 0.19267], [0.94608, 0.08437, 0.19667], [0.94761, 0.11908, 0.19667], [0.83621, 0.27082, 0.20431], [0.79534, 0.35592, 0.20431], [0.97488, 0.06308, 0.22782], [0.74516, 0.54738, 0.25509], [0.72496, 0.09529, 0.2711], [0.53263, 0.56669, 0.28526], [0.71159, 0.23501, 0.32692], [0.72109, 0.39634, 0.3348], [0.52567, 0.24867, 0.37372], [0.78799, 0.22301, 0.39723], [0.6045, 0.65311, 0.42751], [0.24421, 0.99195, 0.55875], [0.2816, 0.83458, 0.61451], [0.21835, 0.75664, 0.65721], [0.3578, 0.50765, 0.66079], [0.33361, 0.5403, 0.68565], [0.21919, 0.78283, 0.71578], [0.25306, 0.75043, 0.7652], [0.15299, 0.56669, 0.76707], [0.31773, 0.50765, 0.82263], [0.23656, 0.5403, 0.82904], [0.20286, 0.6683, 0.86069], [0.23523, 0.4371, 0.8624], [0.18884, 0.77641, 0.87829], [0.17291, 0.62467, 0.8883], [0.07925, 0.85538, 0.89756], [0.05406, 0.92593, 0.90254], [0.05391, 0.8741, 0.91363], [0.11644, 0.56055, 0.92784], [0.12337, 0.5782, 0.9561], [0.08142, 0.78655, 0.96558], [0.5527, 0.19327, 0.50347], [0.5527, 0.19327, 0.50347], [0.37888, 0.23142, 0.69335], [0.37888, 0.23142, 0.69335], [0.43364, 0.26454, 0.64602], [0.45063, 0.22728, 0.63823], [0.43756, 0.26183, 0.63572], [0.53802, 0.26074, 0.62281], [0.53802, 0.26074, 0.62281], [0.73921, 0.27485, 0.22597], [0.73921, 0.27485, 0.22597], [0.75105, 0.26238, 0.19061], [0.75105, 0.26238, 0.19061], [0.75105, 0.26238, 0.19061], [0.77779, 0.21634, 0.18554], [0.77779, 0.21634, 0.18554], [0.82102, 0.19941, 0.15365], [0.82102, 0.19941, 0.15365], [0.8445, 0.2186, 0.13621], [0.83668, 0.04725, 0.12888], [0.83668, 0.04725, 0.12888], [0.76964, 0.17812, 0.1864], [0.80077, 0.22082, 0.14966], [0.6104, 0.26074, 0.43686], [0.56792, 0.28305, 0.45838], [0.6538, 0.28945, 0.39437], [0.11355, 0.5987, 0.93526], [0.0703, 0.62067, 0.94736], [0.17186, 0.62467, 0.8824], [0.14439, 0.68198, 0.80497], [0.12241, 0.68198, 0.83256], [0.19348, 0.69443, 0.67233], [0.10427, 0.7014, 0.87948], [0.18926, 0.72237, 0.80632], [0.1127, 0.85388, 0.84154], [0.25601, 0.45165, 0.78495], [0.18536, 0.54738, 0.91081], [0.23547, 0.60338, 0.80578], [0.16931, 0.60338, 0.93739], [0.12956, 0.64312, 0.91419], [0.17578, 0.69912, 0.83682], [0.15632, 0.69912, 0.87187], [0.16737, 0.69912, 0.87814], [0.15911, 0.75512, 0.85578], [0.1064, 0.79485, 0.92584], [0.08604, 0.8059, 0.92068], [0.29463, 0.45165, 0.74567], [0.29356, 0.64312, 0.72967], [0.64345, 0.75512, 0.17039], [0.2077, 0.48789, 0.86425], [0.22782, 0.51657, 0.82993], [0.25426, 0.52494, 0.73604], [0.1875, 0.56055, 0.8455], [0.2114, 0.57257, 0.85121], [0.24585, 0.59386, 0.81512], [0.22109, 0.61655, 0.85028], [0.24633, 0.61655, 0.80792], [0.23569, 0.66539, 0.67153], [0.1634, 0.6683, 0.92784], [0.10069, 0.76258, 0.98725], [0.22155, 0.79826, 0.58763], [0.30712, 0.64312, 0.60829], [0.16458, 0.73885, 0.7652], [0.30351, 0.76967, 0.55248], [0.08933, 0.85085, 0.90851], [0.02049, 0.93456, 0.84012], [0.05737, 0.96787, 0.90254], [0.07233, 0.98341, 0.96374], [0.06682, 0.99195, 0.87528], [0.06423, 1.0, 0.91419], [0.06843, 0.60338, 1.0], [0.17165, 0.64312, 0.88411], [0.16318, 0.8059, 0.80222], [0.0, 0.8059, 0.9153], [0.10072, 0.87214, 0.95371], [0.49466, 0.3251, 0.33979], [0.6535, 0.3251, 0.20055], [0.66512, 0.45165, 0.17518], [0.30961, 0.49812, 0.65519], [0.2484, 0.67935, 0.76331], [0.59046, 0.20692, 0.26674], [0.64908, 0.3251, 0.20796], [0.6135, 0.48575, 0.23666], [0.50416, 0.5453, 0.37279], [0.26094, 0.45165, 0.69502], [0.26094, 0.45165, 0.69502], [0.36211, 0.45165, 0.71007], [0.16377, 0.64312, 0.8824], [0.23496, 0.72041, 0.7859], [0.35661, 0.45165, 0.69568], [0.31981, 0.60338, 0.6317], [0.70934, 0.64312, 0.05842], [0.28511, 0.76967, 0.74254], [0.76223, 0.15882, 0.14908], [0.28893, 0.46607, 0.76033], [0.23436, 0.50673, 0.80305], [0.26808, 0.51395, 0.65266], [0.22392, 0.67086, 0.75009], [0.13604, 0.96009, 0.82223], [0.12838, 0.99311, 0.8961]], "dual": [40.365955, 397.921584, -5.636625, -377.031911, -437.703688, 13.325182, 51.828007, 63.964825, 280.114641, -56.875322, 792.929664, -198.353779, 16.469085, 101.647717, -247.429138, 381.626583, -108.72413, 279.289959, 34.40946, -57.927258, -15.939255, 40.230355, -22.621318, 224.793224, 20.850297, 48.530021, 108.430199, 178.64002, 128.715371, 156.057894, 412.516138, 290.485897, 211.352068, -247.292816, 120.232981, 201.026848, -192.411231, -211.06152, 88.881383, 79.351298, -58.992873, -58.992873, 53.977899, 53.977899, 31.203654, -8.646271, -145.914292, 5.912068, 5.912068, -329.06947, -329.06947, -108.302318, -108.302318, -108.302318, 3.627585, 3.627585, -201.984486, -201.984486, -143.402705, -49.550016, -49.550016, -16.149358, 410.522502, -102.054012, -68.390332, 15.456881, 81.969208, 83.165682, -7.047848, -0.454955, 285.151332, 138.176541, 284.067189, 229.393662, 67.395635, -447.85682, -93.405617, -124.147257, -149.320557, -122.865137, 87.862523, -32.076502, 74.091328, 32.233276, -16.662201, -541.48597, 67.557204, -316.550369, 70.438774, -57.56677, -307.689469, 107.829076, 24.257229, 138.82156, -125.128074, -109.435046, -2.896798, -22.054521, 118.315956, 107.344918, -145.383106, -343.581439, -319.016588, 226.876885, -100.251388, -194.091833, 112.400935, -239.745361, 375.864254, 23.5403, 44.127731, -6.514101, -50.067399, -34.204854, 178.572157, -130.885604, 83.551536, -91.995942, -49.631739, 87.347412, -165.182681, 231.397666, 3.881444, 262.444756, -32.83366, -135.138705, -216.073142, -387.88053, -344.778065, 165.272093, 193.716901, -40.53466, -10.033455, 286.18349, 285.965809, 80.923849, 28.790909, 13.701317, -92.914082, -152.486261]}, "tau_bf": {"min": [1.932251, -4.420216, 0.195443], "range": [11.157263, 3.144492, 3.553961], "y_mean": -0.832756, "gamma": 2.5, "X": [[0.85479, 0.29853, 0.0], [0.7527, 0.50765, 0.16489], [0.97732, 0.34737, 0.17039], [0.76839, 0.54738, 0.17039], [0.8343, 0.2899, 0.19267], [1.0, 0.0, 0.19267], [0.91037, 0.13085, 0.19267], [0.94608, 0.08437, 0.19667], [0.94761, 0.11908, 0.19667], [0.83621, 0.27082, 0.20431], [0.79534, 0.35592, 0.20431], [0.97488, 0.06308, 0.22782], [0.74516, 0.54738, 0.25509], [0.72496, 0.09529, 0.2711], [0.53263, 0.56669, 0.28526], [0.71159, 0.23501, 0.32692], [0.72109, 0.39634, 0.3348], [0.52567, 0.24867, 0.37372], [0.78799, 0.22301, 0.39723], [0.6045, 0.65311, 0.42751], [0.24421, 0.99195, 0.55875], [0.2816, 0.83458, 0.61451], [0.21835, 0.75664, 0.65721], [0.3578, 0.50765, 0.66079], [0.33361, 0.5403, 0.68565], [0.21919, 0.78283, 0.71578], [0.25306, 0.75043, 0.7652], [0.15299, 0.56669, 0.76707], [0.31773, 0.50765, 0.82263], [0.23656, 0.5403, 0.82904], [0.20286, 0.6683, 0.86069], [0.23523, 0.4371, 0.8624], [0.18884, 0.77641, 0.87829], [0.17291, 0.62467, 0.8883], [0.07925, 0.85538, 0.89756], [0.05406, 0.92593, 0.90254], [0.05391, 0.8741, 0.91363], [0.11644, 0.56055, 0.92784], [0.12337, 0.5782, 0.9561], [0.08142, 0.78655, 0.96558], [0.5527, 0.19327, 0.50347], [0.5527, 0.19327, 0.50347], [0.37888, 0.23142, 0.69335], [0.37888, 0.23142, 0.69335], [0.43364, 0.26454, 0.64602], [0.45063, 0.22728, 0.63823], [0.43756, 0.26183, 0.63572], [0.53802, 0.26074, 0.62281], [0.53802, 0.26074, 0.62281], [0.73921, 0.27485, 0.22597], [0.73921, 0.27485, 0.22597], [0.75105, 0.26238, 0.19061], [0.75105, 0.26238, 0.19061], [0.75105, 0.26238, 0.19061], [0.77779, 0.21634, 0.18554], [0.77779, 0.21634, 0.18554], [0.82102, 0.19941, 0.15365], [0.82102, 0.19941, 0.15365], [0.8445, 0.2186, 0.13621], [0.83668, 0.04725, 0.12888], [0.83668, 0.04725, 0.12888], [0.76964, 0.17812, 0.1864], [0.80077, 0.22082, 0.14966], [0.6104, 0.26074, 0.43686], [0.56792, 0.28305, 0.45838], [0.6538, 0.28945, 0.39437], [0.11355, 0.5987, 0.93526], [0.0703, 0.62067, 0.94736], [0.17186, 0.62467, 0.8824], [0.14439, 0.68198, 0.80497], [0.12241, 0.68198, 0.83256], [0.19348, 0.69443, 0.67233], [0.10427, 0.7014, 0.87948], [0.18926, 0.72237, 0.80632], [0.1127, 0.85388, 0.84154], [0.25601, 0.45165, 0.78495], [0.18536, 0.54738, 0.91081], [0.23547, 0.60338, 0.80578], [0.16931, 0.60338, 0.93739], [0.12956, 0.64312, 0.91419], [0.17578, 0.69912, 0.83682], [0.15632, 0.69912, 0.87187], [0.16737, 0.69912, 0.87814], [0.15911, 0.75512, 0.85578], [0.1064, 0.79485, 0.92584], [0.08604, 0.8059, 0.92068], [0.29463, 0.45165, 0.74567], [0.29356, 0.64312, 0.72967], [0.64345, 0.75512, 0.17039], [0.2077, 0.48789, 0.86425], [0.22782, 0.51657, 0.82993], [0.25426, 0.52494, 0.73604], [0.1875, 0.56055, 0.8455], [0.2114, 0.57257, 0.85121], [0.24585, 0.59386, 0.81512], [0.22109, 0.61655, 0.85028], [0.24633, 0.61655, 0.80792], [0.23569, 0.66539, 0.67153], [0.1634, 0.6683, 0.92784], [0.10069, 0.76258, 0.98725], [0.22155, 0.79826, 0.58763], [0.30712, 0.64312, 0.60829], [0.16458, 0.73885, 0.7652], [0.30351, 0.76967, 0.55248], [0.08933, 0.85085, 0.90851], [0.02049, 0.93456, 0.84012], [0.05737, 0.96787, 0.90254], [0.07233, 0.98341, 0.96374], [0.06682, 0.99195, 0.87528], [0.06423, 1.0, 0.91419], [0.06843, 0.60338, 1.0], [0.17165, 0.64312, 0.88411], [0.16318, 0.8059, 0.80222], [0.0, 0.8059, 0.9153], [0.10072, 0.87214, 0.95371], [0.49466, 0.3251, 0.33979], [0.6535, 0.3251, 0.20055], [0.66512, 0.45165, 0.17518], [0.30961, 0.49812, 0.65519], [0.2484, 0.67935, 0.76331], [0.59046, 0.20692, 0.26674], [0.64908, 0.3251, 0.20796], [0.6135, 0.48575, 0.23666], [0.50416, 0.5453, 0.37279], [0.26094, 0.45165, 0.69502], [0.26094, 0.45165, 0.69502], [0.36211, 0.45165, 0.71007], [0.16377, 0.64312, 0.8824], [0.23496, 0.72041, 0.7859], [0.35661, 0.45165, 0.69568], [0.31981, 0.60338, 0.6317], [0.70934, 0.64312, 0.05842], [0.28511, 0.76967, 0.74254], [0.76223, 0.15882, 0.14908], [0.28893, 0.46607, 0.76033], [0.23436, 0.50673, 0.80305], [0.26808, 0.51395, 0.65266], [0.22392, 0.67086, 0.75009], [0.13604, 0.96009, 0.82223], [0.12838, 0.99311, 0.8961]], "dual": [48.250716, 380.120131, 1.202749, -383.943877, -443.510992, 6.491635, 59.113047, 72.383935, 284.656667, -59.554493, 788.765776, -204.80692, 24.008096, 98.483613, -250.017479, 394.348827, -103.153053, 270.433476, 28.237176, -54.522778, -6.2575, 27.40065, -24.496198, 220.88295, 17.474017, 41.723832, 109.732075, 171.497522, 117.4422, 157.314198, 413.60991, 285.239166, 212.294384, -243.149831, 117.975203, 197.195383, -194.649187, -211.874693, 84.678367, 81.727583, -61.429364, -61.429364, 46.981422, 46.981422, 42.440634, -4.748169, -135.212907, 0.479593, 0.479593, -325.024914, -325.024914, -108.917694, -108.917694, -108.917694, 4.379349, 4.379349, -205.834781, -205.834781, -153.020618, -47.493512, -47.493512, -13.253093, 404.460221, -99.591801, -69.423155, 19.849987, 85.995789, 86.473144, -2.601069, -2.074528, 285.963151, 140.773719, 290.24736, 228.427375, 59.460827, -442.40876, -96.296751, -124.647905, -152.885487, -115.151868, 89.4241, -27.65059, 77.990286, 33.589985, -13.304715, -538.295465, 73.067302, -317.432566, 68.990858, -57.408377, -305.015192, 106.684636, 27.389069, 140.572655, -126.254497, -109.652756, -4.234292, -21.045148, 119.669701, 103.726668, -139.213517, -338.613786, -324.370703, 226.2226, -101.641524, -191.291855, 112.16119, -244.035091, 380.121931, 29.893512, 27.357968, -2.182991, -56.723093, -31.412739, 173.233762, -124.223132, 90.995585, -101.140182, -51.85821, 86.60336, -168.981509, 239.161782, -0.861317, 262.133896, -34.336388, -136.641433, -214.89945, -382.741851, -344.755392, 166.727772, 194.407013, -24.3748, -4.591493, 285.095122, 290.603018, 83.799555, 26.655161, 11.630639, -100.886225, -145.81437]}};
+
+    // Real RBF Kernel Ridge prediction in JS
+    function predictTarget(key, logQ, logS, logD) {
+      const m = MODELS[key];
+      const x0 = (logQ - m.min[0]) / m.range[0];
+      const x1 = (logS - m.min[1]) / m.range[1];
+      const x2 = (logD - m.min[2]) / m.range[2];
+      let sum = m.y_mean;
+      for (let i = 0; i < m.X.length; i++) {
+        const dx0 = x0 - m.X[i][0];
+        const dx1 = x1 - m.X[i][1];
+        const dx2 = x2 - m.X[i][2];
+        const k = Math.exp(-m.gamma * (dx0*dx0 + dx1*dx1 + dx2*dx2));
+        sum += k * m.dual[i];
+      }
+      return sum;
+    }
+
+    function fmtSci(v) {
+      if (v >= 1e5 || (v > 0 && v < 1e-3)) return v.toExponential(2);
+      return v.toFixed(v < 1 ? 4 : 1);
+    }
+
+    // Tab switching
+    document.querySelectorAll('.tab-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.tab-btn').forEach(b => {
+          b.classList.remove('active');
+          b.classList.add('bg-white', 'text-slate-700');
+        });
+        btn.classList.add('active');
+        btn.classList.remove('bg-white', 'text-slate-700');
+        document.querySelectorAll('.tab-panel').forEach(p => p.classList.add('hidden'));
+        document.getElementById('tab-' + btn.dataset.tab).classList.remove('hidden');
+      });
+    });
+
+    // Local impact chart
+    let localChart = new Chart(document.getElementById('localImpactChart').getContext('2d'), {
+      type: 'bar',
+      data: {
+        labels: ['تأثير Q̃ (التصريف)', 'تأثير S (الميل)', 'تأثير D* (حجم الحبيبات)'],
+        datasets: [
+          { label: 'B̃ (log10 Δ)', data: [0,0,0], backgroundColor: '#1B365D' },
+          { label: 'H̃ (log10 Δ)', data: [0,0,0], backgroundColor: '#2A6F97' },
+          { label: 'τ*bf (log10 Δ)', data: [0,0,0], backgroundColor: '#d97706' }
+        ]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: { legend: { position: 'top' } },
+        scales: { y: { title: { display: true, text: 'الانحراف عن الوسيط (log10)' } } }
+      }
+    });
+
+    const MED_Q = Math.log10(447077.5);
+    const MED_S = Math.log10(0.001775);
+    const MED_D = Math.log10(344.78);
+
+    function updatePredictor() {
+      const lq = parseFloat(document.getElementById('sliderQ').value);
+      const ls = parseFloat(document.getElementById('sliderS').value);
+      const ld = parseFloat(document.getElementById('sliderD').value);
+      const Q = Math.pow(10, lq), S = Math.pow(10, ls), D = Math.pow(10, ld);
+
+      document.getElementById('valQ').textContent = `${lq.toFixed(2)} (${fmtSci(Q)})`;
+      document.getElementById('valS').textContent = `${ls.toFixed(2)} (${S.toFixed(5)})`;
+      document.getElementById('valD').textContent = `${ld.toFixed(2)} (${D.toFixed(1)})`;
+
+      const lb = predictTarget('B_tilde', lq, ls, ld);
+      const lh = predictTarget('H_tilde', lq, ls, ld);
+      const lt = predictTarget('tau_bf', lq, ls, ld);
+      const B = Math.pow(10, lb), H = Math.pow(10, lh), T = Math.pow(10, lt);
+      const closure = (H * S) / D;
+
+      document.getElementById('outB').textContent = fmtSci(B);
+      document.getElementById('outBlog').textContent = `log10(B̃) = ${lb.toFixed(3)}`;
+      document.getElementById('outH').textContent = fmtSci(H);
+      document.getElementById('outHlog').textContent = `log10(H̃) = ${lh.toFixed(3)}`;
+      document.getElementById('outTau').textContent = fmtSci(T);
+      document.getElementById('outTaulog').textContent = `log10(τ*bf) = ${lt.toFixed(3)}`;
+      document.getElementById('valClosure').textContent = `H̃·S/D* = ${fmtSci(closure)}`;
+      document.getElementById('outRatio').textContent = `B̃/H̃ = ${(B/H).toFixed(1)}`;
+
+      const regimeEl = document.getElementById('badgeRegime');
+      if (D < 50) { regimeEl.textContent = 'Sand / Fine-Bed (D* < 50)'; regimeEl.className = 'font-bold text-teal-700'; }
+      else { regimeEl.textContent = 'Gravel / Cobble-Bed (D* ≥ 50)'; regimeEl.className = 'font-bold text-[#1B365D]'; }
+
+      const stabEl = document.getElementById('badgeStability');
+      if (T <= 0.047) { stabEl.textContent = 'مستقر تحت العتبة (Static Armor)'; stabEl.className = 'font-bold text-emerald-700'; }
+      else if (T <= 0.085) { stabEl.textContent = 'اتزان ديناميكي آمن (Live-Bed)'; stabEl.className = 'font-bold text-amber-600'; }
+      else { stabEl.textContent = 'خطر نحر مرتفع (High Scour Risk)'; stabEl.className = 'font-bold text-red-600'; }
+
+      // Update SVG channel cross section
+      const ratio = Math.max(4, Math.min(80, B / Math.max(H, 1e-6)));
+      const halfW = Math.round(120 + (Math.log10(ratio) - 0.6) * 110);
+      const xL = Math.max(40, 300 - halfW), xR = Math.min(560, 300 + halfW);
+      const botH = Math.round(Math.max(85, Math.min(150, 145 - (Math.log10(ratio) - 1.0) * 18)));
+      document.getElementById('bankPath').setAttribute('d', `M0,45 L${xL},45 L${xL+28},${botH} L${xR-28},${botH} L${xR},45 L600,45 L600,175 L0,175 Z`);
+      document.getElementById('waterPath').setAttribute('d', `M${xL},45 L${xR},45 L${xR-28},${botH} L${xL+28},${botH} Z`);
+      document.getElementById('widthLine').setAttribute('x1', xL);
+      document.getElementById('widthLine').setAttribute('x2', xR);
+      document.getElementById('depthLine').setAttribute('y2', botH);
+      document.getElementById('svgBLabel').textContent = `B̃ = ${fmtSci(B)}`;
+      document.getElementById('svgHLabel').textContent = `H̃ = ${fmtSci(H)}`;
+      document.getElementById('svgHLabel').setAttribute('y', Math.round((45 + botH) / 2));
+
+      // Update marginal local sensitivity bars (relative to dataset medians)
+      ['B_tilde', 'H_tilde', 'tau_bf'].forEach((k, idx) => {
+        const base = predictTarget(k, MED_Q, MED_S, MED_D);
+        localChart.data.datasets[idx].data = [
+          +(predictTarget(k, lq, MED_S, MED_D) - base).toFixed(3),
+          +(predictTarget(k, MED_Q, ls, MED_D) - base).toFixed(3),
+          +(predictTarget(k, MED_Q, MED_S, ld) - base).toFixed(3)
+        ];
+      });
+      localChart.update('none');
+    }
+
+    ['sliderQ', 'sliderS', 'sliderD'].forEach(id => document.getElementById(id).addEventListener('input', updatePredictor));
+
+    const PRESETS = {
+      sand: [6.0, Math.log10(0.00052), 1.0],
+      gravel: [6.0, Math.log10(0.0104), Math.log10(500)],
+      steep: [4.0, Math.log10(0.015), Math.log10(1500)],
+      lowland: [12.0, Math.log10(0.0002), Math.log10(5.0)]
+    };
+    document.querySelectorAll('.preset-btn').forEach(b => {
+      b.addEventListener('click', () => {
+        const [q, s, d] = PRESETS[b.dataset.preset];
+        document.getElementById('sliderQ').value = q;
+        document.getElementById('sliderS').value = s;
+        document.getElementById('sliderD').value = d;
+        updatePredictor();
+      });
+    });
+
+    // TAB 2: NSGA-II DATA
+    const NSGA_DATA = {
+      sand: [
+        { name: 'Min Width (Economic)', S: 0.01850, B: 3412.5, H: 812.4, T: 1.5030, note: 'أضيق مقطع — خطر نحر مرتفع' },
+        { name: 'Weighted Compromise', S: 0.00052, B: 5417.5, H: 1310.2, T: 0.0715, note: 'خفض العرض 24.6% مع اتزان آمن' },
+        { name: 'Min Scour (Threshold)', S: 0.00031, B: 7185.0, H: 1420.6, T: 0.0470, note: 'استقرار كامل — عريض جداً' }
+      ],
+      gravel: [
+        { name: 'Min Width (Economic)', S: 0.02410, B: 12840.0, H: 2950.4, T: 0.1422, note: 'مقطع مضغوط يحتاج تكسية حجرية' },
+        { name: 'Weighted Compromise', S: 0.01040, B: 15310.0, H: 3245.0, T: 0.0685, note: 'خفض العرض 21.2% مع درع مستقر' },
+        { name: 'Min Scour (Threshold)', S: 0.00680, B: 19420.0, H: 3480.1, T: 0.0470, note: 'درع حصوي ساكن — مسار واسع' }
+      ]
+    };
+
+    let nsgaChart = new Chart(document.getElementById('nsgaChart').getContext('2d'), {
+      type: 'bar',
+      data: {
+        labels: [],
+        datasets: [
+          { label: 'العرض B̃', data: [], backgroundColor: '#1B365D', yAxisID: 'y' },
+          { label: 'إجهاد شيلدز τ*bf', data: [], type: 'line', borderColor: '#d97706', backgroundColor: '#d97706', yAxisID: 'y1', tension: 0.25 }
+        ]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        scales: {
+          y: { position: 'left', title: { display: true, text: 'Width B̃' } },
+          y1: { position: 'right', grid: { drawOnChartArea: false }, title: { display: true, text: 'Shields τ*bf' } }
+        }
+      }
+    });
+
+    function updateNSGA() {
+      const reg = document.getElementById('optRegime').value;
+      const w1 = parseFloat(document.getElementById('w1').value);
+      const w2 = parseFloat(document.getElementById('w2').value);
+      const w3 = parseFloat(document.getElementById('w3').value);
+      const ws = w1 + w2 + w3;
+      const nw1 = w1/ws, nw2 = w2/ws, nw3 = w3/ws;
+      document.getElementById('w1Val').textContent = nw1.toFixed(2);
+      document.getElementById('w2Val').textContent = nw2.toFixed(2);
+      document.getElementById('w3Val').textContent = nw3.toFixed(2);
+
+      const rows = NSGA_DATA[reg];
+      const f1 = rows.map(r => Math.log10(r.B));
+      const f2 = rows.map(r => Math.abs(r.T - 0.047));
+      const f3 = rows.map(r => Math.log10(r.H * r.S));
+      const norm = arr => {
+        const mn = Math.min(...arr), mx = Math.max(...arr);
+        return arr.map(v => (v - mn) / (mx - mn + 1e-9));
+      };
+      const n1 = norm(f1), n2 = norm(f2), n3 = norm(f3);
+      const scores = rows.map((_, i) => nw1*n1[i] + nw2*n2[i] + nw3*n3[i]);
+      const bestIdx = scores.indexOf(Math.min(...scores));
+
+      const tb = document.getElementById('nsgaTableBody');
+      tb.innerHTML = rows.map((r, i) => `
+        <tr class="border-b border-slate-100 ${i === bestIdx ? 'bg-emerald-50 font-bold' : ''}">
+          <td class="p-2.5">${r.name}</td>
+          <td class="p-2.5 font-mono" dir="ltr">${r.S.toFixed(5)}</td>
+          <td class="p-2.5 font-mono" dir="ltr">${r.B.toLocaleString()}</td>
+          <td class="p-2.5 font-mono" dir="ltr">${r.H.toLocaleString()}</td>
+          <td class="p-2.5 font-mono" dir="ltr">${r.T.toFixed(4)}</td>
+          <td class="p-2.5 font-mono" dir="ltr">${scores[i].toFixed(3)}</td>
+        </tr>`).join('');
+
+      document.getElementById('optBestName').textContent = rows[bestIdx].name;
+      document.getElementById('optBestSavings').textContent = rows[bestIdx].note;
+
+      nsgaChart.data.labels = rows.map(r => r.name);
+      nsgaChart.data.datasets[0].data = rows.map(r => r.B);
+      nsgaChart.data.datasets[1].data = rows.map(r => r.T);
+      nsgaChart.update();
+    }
+    ['optRegime', 'w1', 'w2', 'w3'].forEach(id => document.getElementById(id).addEventListener('input', updateNSGA));
+
+    // TAB 3: BENCHMARK & LOCO-CV
+    new Chart(document.getElementById('benchChart').getContext('2d'), {
+      type: 'bar',
+      data: {
+        labels: ['B̃ (Width)', 'H̃ (Depth)', 'τ*bf (Shields)'],
+        datasets: [
+          { label: 'KRR-RBF', data: [0.8381, 0.8187, 0.9618], backgroundColor: '#f4a261' },
+          { label: 'RF', data: [0.8240, 0.7350, 0.9417], backgroundColor: '#2a9d8f' },
+          { label: 'GB', data: [0.8667, 0.7615, 0.9523], backgroundColor: '#e76f51' },
+          { label: 'Stacking (N=684)', data: [0.9058, 0.8339, 0.9702], backgroundColor: '#1B365D' },
+          { label: 'Stacking (Unique 524)', data: [0.9115, 0.8826, 0.9681], backgroundColor: '#0284c7' }
+        ]
+      },
+      options: { responsive: true, maintainAspectRatio: false, scales: { y: { min: 0.65, max: 1.0 } } }
+    });
+
+    new Chart(document.getElementById('locoChart').getContext('2d'), {
+      type: 'bar',
+      data: {
+        labels: ['KHA (n=3)', 'CSEL (n=13)', 'LEV (n=17)', 'KAZ (n=20)', 'LEB (n=49)', 'OLEB (n=12)', 'SEL (n=16)'],
+        datasets: [{ label: 'LOCO-CV RMSE (log10)', data: [0.0231, 0.0703, 0.0735, 0.1289, 0.1765, 0.2099, 0.9029],
+          backgroundColor: ['#2a9d8f','#2a9d8f','#2a9d8f','#f4a261','#e76f51','#e76f51','#dc2626'] }]
+      },
+      options: { responsive: true, maintainAspectRatio: false }
+    });
+
+    // TAB 4: XAI
+    new Chart(document.getElementById('xaiChart').getContext('2d'), {
+      type: 'bar',
+      data: {
+        labels: ['B̃ (N=684)', 'H̃ (N=684)', 'τ*bf (N=684)', 'ũ (N=130)'],
+        datasets: [
+          { label: 'log₁₀(Q̃)', data: [72.64, 53.58, 70.25, 0], backgroundColor: '#1B365D' },
+          { label: 'log₁₀(D*)', data: [25.75, 45.09, 2.69, 67.99], backgroundColor: '#2a9d8f' },
+          { label: 'log₁₀(S)', data: [1.62, 1.33, 27.06, 32.01], backgroundColor: '#f4a261' }
+        ]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        scales: { x: { stacked: true }, y: { stacked: true, max: 100, title: { display: true, text: 'Relative Importance (%)' } } }
+      }
+    });
+
+    // Initialize
+    updatePredictor();
+    updateNSGA();
+  </script>
+</body>
+</html>
